@@ -32,13 +32,14 @@ use crate::field::{gf2_add, gf2_mul};
 /// - column `d - 1` is `coefficients[i]`;
 /// - everywhere else is `0`.
 ///
-/// Note column `i - 1` and column `d - 1` coincide when `i == d - 1`
-/// (the last row) and `d > 1` -- in that case the final column holds
-/// both the subdiagonal `1` and `coefficients[d - 1]` XORed together
-/// (matching `lfsr-seq`'s own `build_state_update_matrix`: the
-/// subdiagonal write and the last-column write are two separate
-/// contributions added into the same cell, not one overwriting the
-/// other).
+/// Column `i - 1` and column `d - 1` never actually coincide for any
+/// `i` in `0..d`: the subdiagonal column index `i - 1` maxes out at
+/// `d - 2` (reached when `i = d - 1`, the last row), which is strictly
+/// less than `d - 1`. So the subdiagonal write and the last-column
+/// write always land in distinct cells in practice; the `gf2_add`-based
+/// write below (rather than a plain assignment) is defensive/stylistic
+/// -- consistent with the GF(2)-arithmetic style used elsewhere in this
+/// module -- not a handler for a real collision case.
 pub fn build_companion_matrix(coefficients: &[u8]) -> Vec<Vec<u8>> {
     let d = coefficients.len();
     let mut matrix = vec![vec![0u8; d]; d];
