@@ -7,3 +7,4 @@ license = "MIT OR Apache-2.0"
 repository = "https://github.com/mkhellat/lfsr-core"
 
 [dependencies]
+g2p = "1.2.2"
