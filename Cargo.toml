@@ -1,0 +1,9 @@
+[package]
+name = "lfsr-core"
+version = "0.1.0"
+edition = "2021"
+description = "Fast finite-field arithmetic and cycle/period detection for LFSR analysis (the computational engine behind lfsr-seq)."
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/mkhellat/lfsr-core"
+
+[dependencies]

@@ -1,0 +1,6 @@
+/target
+
+# Local-only Claude Code planning docs -- never committed, same
+# convention as lfsr-seq's own dev-docs/plans/local/.
+/dev-docs/plans/local/
+/CLAUDE.md
