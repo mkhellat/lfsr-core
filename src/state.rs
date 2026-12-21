@@ -24,6 +24,18 @@
 
 use crate::field::{gf2_add, gf2_mul};
 
+/// Upper bound on the degree `d` (coefficient-vector length) accepted by
+/// [`enumerate_cycles`]. `enumerate_cycles` allocates a `2^d`-size
+/// visited-state array, so an unbounded `d` risks both `u64` overflow
+/// (`1u64 << d` is undefined behavior for `d >= 64`) and, long before
+/// that, multi-gigabyte memory use (e.g. `d = 30` already needs
+/// `2^30` = ~1 billion `bool` entries). 24 is a conservative bound
+/// (`2^24` = ~16 million entries, a few tens of MB) comfortably above
+/// any size this crate's own test fixtures or realistic LFSR analysis
+/// use exercises, while still ruling out the overflow/blowup case by
+/// construction.
+pub const MAX_DEGREE: usize = 24;
+
 /// Builds the `d`x`d` companion matrix over GF(2) for a degree-`d`
 /// `coefficients` vector, per this module's documented convention.
 ///
@@ -40,7 +52,19 @@ use crate::field::{gf2_add, gf2_mul};
 /// write below (rather than a plain assignment) is defensive/stylistic
 /// -- consistent with the GF(2)-arithmetic style used elsewhere in this
 /// module -- not a handler for a real collision case.
+///
+/// # Panics
+///
+/// Panics (debug builds only) if any element of `coefficients` is not a
+/// valid GF(2) value (i.e. not `0` or `1`).
 pub fn build_companion_matrix(coefficients: &[u8]) -> Vec<Vec<u8>> {
+    for &c in coefficients {
+        debug_assert!(
+            c == 0 || c == 1,
+            "invalid GF(2) coefficient value {c}: must be 0 or 1"
+        );
+    }
+
     let d = coefficients.len();
     let mut matrix = vec![vec![0u8; d]; d];
 
@@ -56,8 +80,28 @@ pub fn build_companion_matrix(coefficients: &[u8]) -> Vec<Vec<u8>> {
 
 /// Computes one state transition `S_next = S_current * C` (row-vector
 /// times matrix), using GF(2) arithmetic for the dot products.
+///
+/// # Panics
+///
+/// Panics (debug builds only) if `state.len()` does not match
+/// `matrix.len()` (the matrix's row count, which must equal its own
+/// column count for a square `d`x`d` companion matrix), or if any
+/// element of `state` is not a valid GF(2) value (`0` or `1`).
 pub fn step_state(state: &[u8], matrix: &[Vec<u8>]) -> Vec<u8> {
     let d = matrix.len();
+    debug_assert_eq!(
+        state.len(),
+        d,
+        "state length ({}) must match the matrix's dimension ({d})",
+        state.len()
+    );
+    for &s in state {
+        debug_assert!(
+            s == 0 || s == 1,
+            "invalid GF(2) state value {s}: must be 0 or 1"
+        );
+    }
+
     let mut next = vec![0u8; d];
 
     for (j, next_j) in next.iter_mut().enumerate() {
@@ -95,8 +139,20 @@ pub fn step_state(state: &[u8], matrix: &[Vec<u8>]) -> Vec<u8> {
 /// crate is meant to eventually replace, not a semantic worth
 /// replicating. See `test_enumerate_cycles_on_degenerate_matrix_reports_pure_cycles_only`
 /// for a concrete, independently-verified example of this divergence.
+///
+/// # Panics
+///
+/// Panics (debug builds only) if `coefficients.len()` exceeds
+/// [`MAX_DEGREE`], or if any element of `coefficients` is not a valid
+/// GF(2) value (`0` or `1`, checked by [`build_companion_matrix`]).
 pub fn enumerate_cycles(coefficients: &[u8]) -> Vec<Vec<Vec<u8>>> {
     let d = coefficients.len();
+    debug_assert!(
+        d <= MAX_DEGREE,
+        "degree {d} exceeds MAX_DEGREE ({MAX_DEGREE}): the 2^d-size \
+         visited-state array would use excessive memory (and 1u64 << d \
+         overflows outright once d >= 64)"
+    );
     let matrix = build_companion_matrix(coefficients);
     let total_states: u64 = 1u64 << d;
 
@@ -245,5 +301,70 @@ mod tests {
             .find(|c| c.contains(&zero_state))
             .expect("all-zero state must appear in some cycle");
         assert_eq!(zero_cycle.len(), 1);
+    }
+
+    // The four tests below assert panics from `debug_assert!`-based
+    // precondition checks, which are compiled out entirely in release
+    // builds (that is the whole point of using `debug_assert!` instead
+    // of `assert!`: zero runtime cost in release). `cargo test --release`
+    // is a normal, valid way to run this crate's test suite, so without
+    // `cfg(debug_assertions)` these tests would silently FAIL under
+    // `--release` (confirmed directly: an earlier version of this test
+    // module, without this guard, failed exactly these 4 tests under
+    // `cargo test --release`, each with "test did not panic as
+    // expected"). Gating them to debug-assertions builds only means they
+    // simply don't run under `--release`, rather than running and
+    // failing there.
+    #[test]
+    #[cfg(debug_assertions)]
+    #[should_panic(expected = "GF(2) coefficient")]
+    fn test_build_companion_matrix_panics_on_invalid_coefficient_value() {
+        // GF(2) values must be 0 or 1 -- anything else is caller misuse,
+        // not a value this function can meaningfully build a matrix for.
+        build_companion_matrix(&[1, 2, 0, 1]);
+    }
+
+    #[test]
+    #[cfg(debug_assertions)]
+    #[should_panic(expected = "state length")]
+    fn test_step_state_panics_on_mismatched_state_length() {
+        let matrix = build_companion_matrix(&[1, 0, 0, 1]);
+        // matrix is 4x4, but state has only 2 elements.
+        step_state(&[1, 0], &matrix);
+    }
+
+    #[test]
+    #[cfg(debug_assertions)]
+    #[should_panic(expected = "GF(2) state value")]
+    fn test_step_state_panics_on_invalid_state_value() {
+        let matrix = build_companion_matrix(&[1, 0, 0, 1]);
+        step_state(&[1, 0, 0, 2], &matrix);
+    }
+
+    #[test]
+    #[cfg(debug_assertions)]
+    #[should_panic(expected = "MAX_DEGREE")]
+    fn test_enumerate_cycles_panics_on_degree_above_max() {
+        let coefficients = vec![1u8; MAX_DEGREE + 1];
+        enumerate_cycles(&coefficients);
+    }
+
+    #[test]
+    fn test_enumerate_cycles_accepts_degree_below_max() {
+        // Confirms the bound only rejects degrees ABOVE MAX_DEGREE, not
+        // a real degree well under it. Deliberately does not test
+        // exactly at MAX_DEGREE itself (24): a real 2^24-state full
+        // enumeration is slow (confirmed directly -- an earlier version
+        // of this test ran at d=MAX_DEGREE and had to be killed after
+        // exceeding a 120s timeout in a debug build). The rejection side
+        // of the boundary (d = MAX_DEGREE + 1) is already covered by
+        // test_enumerate_cycles_panics_on_degree_above_max, which panics
+        // before any allocation and so stays fast; there is no equally
+        // cheap way to prove the acceptance side exactly at MAX_DEGREE
+        // without the slow full enumeration, so that exact boundary is
+        // left unverified rather than covered by a test that doesn't
+        // actually exercise real behavior.
+        let cycles = enumerate_cycles(&[1, 0, 0, 1]);
+        assert!(!cycles.is_empty());
     }
 }
