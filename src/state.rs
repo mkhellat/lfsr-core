@@ -72,11 +72,29 @@ pub fn step_state(state: &[u8], matrix: &[Vec<u8>]) -> Vec<u8> {
 }
 
 /// Enumerates the full `2^d`-size GF(2) state space for a degree-`d`
-/// `coefficients` vector, partitioning it into disjoint cycles.
+/// `coefficients` vector, partitioning it into disjoint **pure cycles**.
 ///
 /// Walks every state exactly once (visited-set tracking, O(n) over the
-/// state space), matching the semantics `lfsr-seq`'s own
-/// `lfsr_sequence_mapper` / the fixture-generation script used.
+/// state space). Every returned cycle contains only states that are
+/// genuinely part of a cycle (i.e. the trajectory returns to its own
+/// starting point); the transition map need not be a bijection for
+/// degenerate coefficient vectors (e.g. `coefficients[0] == 0`), in
+/// which case some states are transient "tails" that feed into a cycle
+/// without being part of one themselves -- those tail states are walked
+/// and marked visited, but are NOT included in any returned cycle.
+///
+/// **This intentionally diverges from `lfsr-seq`'s own
+/// `lfsr_sequence_mapper`/`_find_sequence_cycle_enumeration` semantics**,
+/// which instead fuse a tail into the same reported sequence as the
+/// cycle it feeds into (i.e. lfsr-seq's "period" for a tail-starting
+/// state includes the tail's length, not just the pure cycle's length).
+/// This divergence was deliberately kept rather than chased for
+/// bug-compatibility: pure-cycle reporting is the more mathematically
+/// meaningful structure for this crate's own purposes, and lfsr-seq's
+/// tail-fusion behavior is considered a legacy quirk of the engine this
+/// crate is meant to eventually replace, not a semantic worth
+/// replicating. See `test_enumerate_cycles_on_degenerate_matrix_reports_pure_cycles_only`
+/// for a concrete, independently-verified example of this divergence.
 pub fn enumerate_cycles(coefficients: &[u8]) -> Vec<Vec<Vec<u8>>> {
     let d = coefficients.len();
     let matrix = build_companion_matrix(coefficients);
@@ -181,5 +199,51 @@ mod tests {
         assert_eq!(s1, vec![0, 0, 0, 1]);
         let s2 = step_state(&s1, &matrix);
         assert_eq!(s2, vec![0, 0, 1, 1]);
+    }
+
+    #[test]
+    fn test_enumerate_cycles_on_degenerate_matrix_reports_pure_cycles_only() {
+        // coefficients[0] == 0 makes row 0 of the companion matrix all
+        // zeros, so the transition map is not a bijection -- some states
+        // are transient "tails" feeding into a cycle rather than being
+        // part of one themselves. This is exactly the documented
+        // divergence from lfsr-seq's own semantics (see this module's
+        // doc comment on enumerate_cycles): lfsr-seq fuses a tail into
+        // the same reported sequence as the cycle it feeds into, while
+        // this function reports pure cycles only and silently discards
+        // tail states from its output (they are still marked visited
+        // internally, just never reported as part of any cycle).
+        //
+        // Expected periods independently verified (not derived from this
+        // function's own output): coefficients = [0,1,0,1], d=4, 16
+        // total states. Hand-computed via the documented companion-matrix
+        // convention and GF(2) state transitions: a length-1 cycle (the
+        // all-zero fixed point) and a length-7 cycle, covering 8 of the
+        // 16 states combined. The other 8 states are transient tails
+        // feeding into these two cycles and must NOT appear in any
+        // reported cycle.
+        let cycles = enumerate_cycles(&[0, 1, 0, 1]);
+
+        let mut periods: Vec<usize> = cycles.iter().map(|c| c.len()).collect();
+        periods.sort();
+        assert_eq!(periods, vec![1, 7]);
+
+        let total_states_in_cycles: usize = cycles.iter().map(|c| c.len()).sum();
+        assert_eq!(
+            total_states_in_cycles, 8,
+            "pure-cycle states (8) must be strictly fewer than the full \
+             16-state space, confirming tail states were excluded, not \
+             silently absorbed into a cycle's reported length"
+        );
+
+        // The all-zero state must be present as its own length-1 cycle
+        // (a fixed point) -- same invariant as every other fixture,
+        // degenerate or not.
+        let zero_state = vec![0u8; 4];
+        let zero_cycle = cycles
+            .iter()
+            .find(|c| c.contains(&zero_state))
+            .expect("all-zero state must appear in some cycle");
+        assert_eq!(zero_cycle.len(), 1);
     }
 }
