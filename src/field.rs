@@ -27,7 +27,24 @@ pub fn gf2_mul(a: u8, b: u8) -> u8 {
 // polynomial over GF(2), matching the same primitive case already
 // used in lfsr-seq's own tests/test_cross_check_external.py: [1,1,0,0]
 // degree 4, period 15).
-g2p::g2p!(GF16, 4, modulus: 0b10011);
+//
+// Wrapped in its own `#[doc(hidden)]` module rather than invoking
+// `g2p::g2p!` directly in this module: the `g2p!` macro has no way to
+// attach a doc comment or a `#[doc(hidden)]` attribute to the type IT
+// generates (confirmed directly -- `#[doc(hidden)]` placed immediately
+// before a macro invocation attaches to the invocation site, not the
+// expanded item, and produces an "unused doc comment"/unused-attribute
+// warning instead). Hiding the containing module is the correct way to
+// keep this demonstration type out of rendered public docs without
+// forking or patching the macro itself. `pub use` re-exports `GF16`
+// under its original path (`lfsr_core::field::GF16`) so existing
+// callers (this module's own tests) are unaffected.
+#[doc(hidden)]
+mod gf16_demo {
+    g2p::g2p!(GF16, 4, modulus: 0b10011);
+}
+#[doc(hidden)]
+pub use gf16_demo::GF16;
 
 #[cfg(test)]
 mod tests {
