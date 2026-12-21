@@ -26,8 +26,9 @@ use crate::field::{gf2_add, gf2_mul};
 
 /// Upper bound on the degree `d` (coefficient-vector length) accepted by
 /// [`enumerate_cycles`]. `enumerate_cycles` allocates a `2^d`-size
-/// visited-state array, so an unbounded `d` risks both `u64` overflow
-/// (`1u64 << d` is undefined behavior for `d >= 64`) and, long before
+/// visited-state array, so an unbounded `d` risks both a broken shift
+/// (`1u64 << d` panics in debug builds and silently wraps to a wrong,
+/// non-zero value in release builds, for any `d >= 64`) and, long before
 /// that, multi-gigabyte memory use (e.g. `d = 30` already needs
 /// `2^30` = ~1 billion `bool` entries). 24 is a conservative bound
 /// (`2^24` = ~16 million entries, a few tens of MB) comfortably above
