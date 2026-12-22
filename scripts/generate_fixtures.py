@@ -1,6 +1,12 @@
 #!/usr/bin/env python3
-"""Generate lfsr-core's reference-vector test fixtures from lfsr-seq's own,
-already-verified Python/SageMath implementation.
+"""Generate lfsr-core's reference-vector test fixtures.
+
+Builds each case's companion matrix using lfsr-seq's own,
+already-verified `build_state_update_matrix` (via its SageMath
+`GF`/`VectorSpace` types), then walks the state space here to
+partition it into cycles -- the state-space enumeration itself is a
+local re-implementation, not a call into lfsr-seq's own
+`lfsr_sequence_mapper`/cycle-detection code.
 
 This is a dev-tool, NOT part of lfsr-core's own build or test path --
 lfsr-core has no runtime dependency on lfsr-seq. It exists so that adding
