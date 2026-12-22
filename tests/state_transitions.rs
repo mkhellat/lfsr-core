@@ -9,10 +9,22 @@ struct Fixture {
     cycle_periods: Vec<usize>,
 }
 
+/// Path to the fixture file, built from `CARGO_MANIFEST_DIR` (an
+/// absolute path Cargo always sets correctly at compile time) rather
+/// than a bare relative path. A relative path like
+/// `"tests/fixtures/state_transitions.json"` happens to work under
+/// plain `cargo test` only because Cargo conventionally runs test
+/// binaries from the package root -- but nothing guarantees that for
+/// every possible invocation context (e.g. a test binary copied
+/// elsewhere and run directly, or a test runner that changes its own
+/// working directory first).
+fn fixture_path() -> std::path::PathBuf {
+    std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/state_transitions.json")
+}
+
 #[test]
 fn test_cycle_enumeration_matches_lfsr_seq_fixtures() {
-    let data = fs::read_to_string("tests/fixtures/state_transitions.json")
-        .expect("fixture file should exist");
+    let data = fs::read_to_string(fixture_path()).expect("fixture file should exist");
     let fixtures: Vec<Fixture> = serde_json::from_str(&data).expect("valid JSON");
 
     for fixture in fixtures {
