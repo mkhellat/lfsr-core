@@ -368,4 +368,51 @@ mod tests {
         let cycles = enumerate_cycles(&[1, 0, 0, 1]);
         assert!(!cycles.is_empty());
     }
+
+    #[test]
+    fn test_degree_one_coefficients_gives_identity_matrix_and_two_fixed_points() {
+        // d=1, coefficients=[1]: row 0 has no subdiagonal (i=0 is never
+        // > 0), and column d-1=0 gets coefficients[0]=1 -- so the matrix
+        // is the 1x1 identity [[1]]. Every state maps to itself under
+        // the identity, so both possible states (0 and 1) are their own
+        // length-1 fixed-point cycles, not one combined cycle.
+        let matrix = build_companion_matrix(&[1]);
+        assert_eq!(matrix, vec![vec![1]]);
+
+        let cycles = enumerate_cycles(&[1]);
+        let mut periods: Vec<usize> = cycles.iter().map(|c| c.len()).collect();
+        periods.sort();
+        assert_eq!(periods, vec![1, 1]);
+
+        let total_states: usize = cycles.iter().map(|c| c.len()).sum();
+        assert_eq!(total_states, 2, "all 2^1=2 states must be accounted for");
+    }
+
+    #[test]
+    fn test_empty_coefficients_gives_one_trivial_cycle() {
+        // d=0: the companion matrix is 0x0 (no rows, no columns -- the
+        // for-loop in build_companion_matrix simply never iterates).
+        // The state space 2^0=1 contains exactly one state: the empty
+        // vector. That state trivially maps to itself (there are no
+        // components to transition), forming one length-1 cycle.
+        let matrix = build_companion_matrix(&[]);
+        assert!(matrix.is_empty());
+
+        let cycles = enumerate_cycles(&[]);
+        assert_eq!(
+            cycles.len(),
+            1,
+            "exactly one cycle for the one possible empty state"
+        );
+        assert_eq!(
+            cycles[0].len(),
+            1,
+            "that cycle has period 1 (the empty state is its own fixed point)"
+        );
+        assert_eq!(
+            cycles[0][0],
+            Vec::<u8>::new(),
+            "the one state in that cycle is the empty state vector"
+        );
+    }
 }
