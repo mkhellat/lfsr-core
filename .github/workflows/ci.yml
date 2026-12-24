@@ -23,3 +23,35 @@ jobs:
         run: cargo fmt --check
       - name: Clippy
         run: cargo clippy -- -D warnings
+
+  test-flint:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        shell: bash -l {0}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install FLINT via conda-forge (pinned to ubuntu-24.04 temporarily -- see design doc decision #3, revisit once GitHub's runner migration settles; conda-forge used instead of apt because apt's libflint-dev on this runner is FLINT 3.0.1, incompatible with flint3-sys's checked-in FLINT-3.6.x bindings -- see design doc's Second Amendment)
+        uses: conda-incubator/setup-miniconda@v3
+        with:
+          miniforge-version: latest
+          channels: conda-forge
+          channel-priority: strict
+          activate-environment: lfsr-core-ci
+      - name: Install libflint 3.6
+        run: conda install -y -n lfsr-core-ci -c conda-forge "libflint=3.6"
+      - name: Expose conda's flint.pc on PKG_CONFIG_PATH (conda env activation does not export this for pkg-config itself; confirmed via a real CI failure -- "Package flint was not found in the pkg-config search path" -- not assumed by analogy to the SageMath/Python case)
+        run: echo "PKG_CONFIG_PATH=${CONDA_PREFIX}/lib/pkgconfig" >> "$GITHUB_ENV"
+      - uses: actions-rs/toolchain@v1
+        with:
+          toolchain: stable
+          override: true
+          components: rustfmt, clippy
+      - name: Build
+        run: cargo build --verbose --features flint
+      - name: Test
+        run: cargo test --verbose --features flint
+      - name: Format check
+        run: cargo fmt --check
+      - name: Clippy
+        run: cargo clippy --all-targets --features flint -- -D warnings
