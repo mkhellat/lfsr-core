@@ -105,12 +105,99 @@ def generate_fixtures(lfsr_seq_app_path: Path, test_cases: list) -> list:
     return fixtures
 
 
+def generate_polynomial_factorization_fixtures(lfsr_seq_app_path: Path) -> list:
+    """Generate factorization fixtures by running lfsr-seq's own
+    SageMath factor() against known coefficient-vector polynomials.
+
+    Polynomial convention: coefficients[i] is the coefficient of t^i
+    (same index-to-exponent convention as the rest of this crate and
+    lfsr-seq's own core.py). A degree-d polynomial has d+1 coefficients
+    (unlike the d-length LFSR coefficient vectors used elsewhere in
+    this script, which represent a degree-d characteristic polynomial
+    implicitly via the companion-matrix convention -- these two are
+    NOT the same convention, do not conflate them).
+
+    The 4 cases below were independently verified by actually running
+    SageMath's own factor() during v2 design/planning (2026-12-23) --
+    not hand-derived or assumed -- and re-confirmed a second time while
+    writing this exact function body. Re-running this function should
+    reproduce byte-identical factor lists to what's already committed
+    in tests/fixtures/polynomial_factorization.json; if it doesn't,
+    something has changed in lfsr-seq's own factor()/sage_imports.py
+    and that discrepancy should be investigated before trusting either
+    the old or the new fixture file.
+    """
+    sys.path.insert(0, str(lfsr_seq_app_path / "src"))
+
+    from lfsr.sage_imports import GF, PolynomialRing, factor
+
+    cases = [
+        # t^4+t^3+1, irreducible AND primitive -> factors to itself,
+        # exponent 1. Confirmed: factor() returns
+        # [(t^4 + t^3 + 1, 1)].
+        {"coefficients": [1, 0, 0, 1, 1], "field_order": 2},
+        # t^4+t^3+t^2+t+1, irreducible but NOT primitive (reused from
+        # v1's own state-transition fixtures' 3rd case) -> factors to
+        # itself, exponent 1. Confirmed: factor() returns
+        # [(t^4 + t^3 + t^2 + t + 1, 1)].
+        {"coefficients": [1, 1, 1, 1, 1], "field_order": 2},
+        # t^4+t^3+t^2+1 = (t+1)(t^3+t+1), reducible with 2 DISTINCT
+        # irreducible factors, each exponent 1. Confirmed: factor()
+        # returns [(t + 1, 1), (t^3 + t + 1, 1)].
+        {"coefficients": [1, 0, 1, 1, 1], "field_order": 2},
+        # t^3+t^2+t+1 = (t+1)^3, reducible with a REPEATED factor,
+        # exponent 3 -- the case most likely to catch a
+        # multiplicity-handling bug (e.g. a wrapper that flattens
+        # exponents or double-counts a repeated factor as separate
+        # entries). Confirmed: factor() returns [(t + 1, 3)].
+        {"coefficients": [1, 1, 1, 1], "field_order": 2},
+    ]
+
+    fixtures = []
+    for case in cases:
+        coeffs = case["coefficients"]
+        field_order = case["field_order"]
+
+        F = GF(field_order)
+        R = PolynomialRing(F, "t")
+        t = R.gen()
+
+        poly = R(0)
+        for i, c in enumerate(coeffs):
+            poly += F(c) * t**i
+
+        factored = factor(poly)
+        factor_list = []
+        for irreducible_factor, exponent in list(factored):
+            factor_coeffs = [
+                int(c) for c in irreducible_factor.coefficients(sparse=False)
+            ]
+            factor_list.append(
+                {"coefficients": factor_coeffs, "exponent": int(exponent)}
+            )
+
+        fixtures.append(
+            {
+                "polynomial": coeffs,
+                "field_order": field_order,
+                "factors": factor_list,
+            }
+        )
+
+    return fixtures
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "lfsr_seq_path",
         type=Path,
         help="Path to an lfsr-seq checkout root (the directory containing app/)",
+    )
+    parser.add_argument(
+        "--factorization",
+        action="store_true",
+        help="Generate polynomial-factorization fixtures instead of state-transition fixtures (the default).",
     )
     args = parser.parse_args()
 
@@ -121,7 +208,10 @@ def main() -> None:
             f"(expected {lfsr_seq_app_path / 'src' / 'lfsr' / 'core.py'} to exist)"
         )
 
-    fixtures = generate_fixtures(lfsr_seq_app_path, DEFAULT_TEST_CASES)
+    if args.factorization:
+        fixtures = generate_polynomial_factorization_fixtures(lfsr_seq_app_path)
+    else:
+        fixtures = generate_fixtures(lfsr_seq_app_path, DEFAULT_TEST_CASES)
     print(json.dumps(fixtures, indent=2))
 
 

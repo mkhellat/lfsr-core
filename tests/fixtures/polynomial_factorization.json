@@ -1,0 +1,92 @@
+[
+  {
+    "polynomial": [
+      1,
+      0,
+      0,
+      1,
+      1
+    ],
+    "field_order": 2,
+    "factors": [
+      {
+        "coefficients": [
+          1,
+          0,
+          0,
+          1,
+          1
+        ],
+        "exponent": 1
+      }
+    ]
+  },
+  {
+    "polynomial": [
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "field_order": 2,
+    "factors": [
+      {
+        "coefficients": [
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "exponent": 1
+      }
+    ]
+  },
+  {
+    "polynomial": [
+      1,
+      0,
+      1,
+      1,
+      1
+    ],
+    "field_order": 2,
+    "factors": [
+      {
+        "coefficients": [
+          1,
+          1
+        ],
+        "exponent": 1
+      },
+      {
+        "coefficients": [
+          1,
+          1,
+          0,
+          1
+        ],
+        "exponent": 1
+      }
+    ]
+  },
+  {
+    "polynomial": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "field_order": 2,
+    "factors": [
+      {
+        "coefficients": [
+          1,
+          1
+        ],
+        "exponent": 3
+      }
+    ]
+  }
+]
