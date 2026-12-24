@@ -4,11 +4,12 @@ Fast finite-field arithmetic and cycle/period detection for LFSR
 (Linear Feedback Shift Register) analysis — the computational engine
 intended to eventually back [lfsr-seq](https://github.com/mkhellat/lfsr-seq).
 
-**Status: early development (v1).** Currently implements GF(2) and
-small GF(2^n) state transitions and full-state-space cycle/period
-detection only. Polynomial factorization, irreducibility/primitivity
-testing, and Berlekamp-Massey are planned for a later version (see
-"Future direction" below) — not yet implemented.
+**Status: early development.** Currently implements GF(2) and small
+GF(2^n) state transitions, full-state-space cycle/period detection, and
+polynomial factorization (optional, behind the `flint` Cargo feature; see
+"FLINT" below). Irreducibility/primitivity testing and Berlekamp-Massey
+are planned for a later version (see "Future direction" below) — not yet
+implemented.
 
 ## Development
 
@@ -33,15 +34,31 @@ requirements). This script is a one-off dev-tool, not part of this
 crate's own build or test path — `lfsr-core` has no runtime dependency
 on `lfsr-seq`.
 
-### FLINT (required for polynomial factorization, v2+)
+### FLINT (optional, for polynomial factorization)
 
-Building this crate from v2 onward requires a system-installed FLINT 3.x
-(dynamically linked via pkg-config — this crate does not bundle or
-statically link FLINT, by design; see the v2 design doc for the
-LGPL-compliance rationale). Install via your system's package manager
-(e.g. `pacman -S flint` on Arch, `apt-get install libflint-dev` on
-recent Ubuntu/Debian) and confirm `pkg-config --modversion flint`
-resolves before building.
+The default build does not need FLINT. Polynomial factorization
+(`polynomial::factor_polynomial`) does, and is only available with the
+`flint` feature enabled:
+
+```bash
+cargo build --features flint
+cargo test --features flint
+```
+
+This needs a system-installed FLINT 3.6.x, dynamically linked via
+pkg-config (this crate does not bundle or statically link FLINT, by
+design, for LGPL compliance). On Arch, `pacman -S flint` provides it.
+Elsewhere, conda-forge does; with a conda environment activated:
+
+```bash
+conda install -c conda-forge "libflint=3.6"
+export PKG_CONFIG_PATH="$CONDA_PREFIX/lib/pkgconfig"
+export LD_LIBRARY_PATH="$CONDA_PREFIX/lib"  # so tests and programs find libflint at run time
+```
+
+Do not use `apt-get install libflint-dev` on Ubuntu 24.04: it installs
+FLINT 3.0.1, which the `flint3-sys` bindings do not support. Confirm that
+`pkg-config --modversion flint` reports 3.6.x before building.
 
 ## Future direction
 
