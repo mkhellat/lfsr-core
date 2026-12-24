@@ -42,6 +42,8 @@ jobs:
         run: conda install -y -n lfsr-core-ci -c conda-forge "libflint=3.6"
       - name: Expose conda's flint.pc on PKG_CONFIG_PATH (conda env activation does not export this for pkg-config itself; confirmed via a real CI failure -- "Package flint was not found in the pkg-config search path" -- not assumed by analogy to the SageMath/Python case)
         run: echo "PKG_CONFIG_PATH=${CONDA_PREFIX}/lib/pkgconfig" >> "$GITHUB_ENV"
+      - name: Expose conda's libflint to the dynamic loader (PKG_CONFIG_PATH only covers building; the test binaries load libflint.so at run time and have no rpath to the conda prefix)
+        run: echo "LD_LIBRARY_PATH=${CONDA_PREFIX}/lib" >> "$GITHUB_ENV"
       - uses: actions-rs/toolchain@v1
         with:
           toolchain: stable
