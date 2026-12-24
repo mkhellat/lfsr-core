@@ -33,6 +33,16 @@ requirements). This script is a one-off dev-tool, not part of this
 crate's own build or test path — `lfsr-core` has no runtime dependency
 on `lfsr-seq`.
 
+### FLINT (required for polynomial factorization, v2+)
+
+Building this crate from v2 onward requires a system-installed FLINT 3.x
+(dynamically linked via pkg-config — this crate does not bundle or
+statically link FLINT, by design; see the v2 design doc for the
+LGPL-compliance rationale). Install via your system's package manager
+(e.g. `pacman -S flint` on Arch, `apt-get install libflint-dev` on
+recent Ubuntu/Debian) and confirm `pkg-config --modversion flint`
+resolves before building.
+
 ## Future direction
 
 A full-replacement scope (not just this numeric hot path) is the
