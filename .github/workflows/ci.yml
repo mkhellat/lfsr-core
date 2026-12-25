@@ -53,6 +53,8 @@ jobs:
         run: cargo build --verbose --features flint
       - name: Test
         run: cargo test --verbose --features flint
+      - name: Test (release)
+        run: cargo test --verbose --release --features flint
       - name: Format check
         run: cargo fmt --check
       - name: Clippy
